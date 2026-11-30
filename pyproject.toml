@@ -1,0 +1,10 @@
+[project]
+name = "orchestrator-service"
+version = "1.0.0"
+description = "Orquestador que coordina llamadas a otros microservicios, con Retry y Circuit Breaker (parte del sistema académico distribuido)."
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
