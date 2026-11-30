@@ -31,3 +31,35 @@ jobs:
         # build + config de un momento dado es un "release" (Factor V), que
         # tiene que poder identificarse y, en teoría, revertirse.
         run: docker build -t orchestrator-service:${{ github.sha }} .
+
+      # Vulnerabilidades en dependencias: audita la imagen ya construida (el
+      # artefacto que de verdad corre), no el código fuente. Versión fijada
+      # para que el scan no cambie solo porque salió un release nuevo de Grype.
+      - name: Instalar Grype
+        run: |
+          set -euo pipefail
+          grype_version=v0.120.1
+          curl -sSfL "https://raw.githubusercontent.com/anchore/grype/${grype_version}/install.sh" \
+            | sh -s -- -b "$HOME/.local/bin" "${grype_version}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # critical/high CON fix disponible rompen el build (--fail-on high);
+      # --ignore-states=wont-fix exime solo lo que la distro base ya declaró
+      # que no va a parchear. El JSON se escribe antes del exit, por eso el
+      # artifact se sube con if: always().
+      - name: Escanear la imagen con Grype
+        run: |
+          set -euo pipefail
+          grype "orchestrator-service:${{ github.sha }}" \
+            --fail-on high \
+            --ignore-states=wont-fix \
+            --output "json=grype-orchestrator-service.json" \
+            --output table
+
+      - name: Subir reporte de vulnerabilidades
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grype-orchestrator-service
+          path: grype-orchestrator-service.json
+          if-no-files-found: warn
