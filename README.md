@@ -17,7 +17,7 @@ levantar el stack completo con Traefik, Consul y MongoDB.
 ```
 orchestrator_service/
 ├── core/       configuración (Settings)
-├── clients/    cliente HTTP genérico con Retry + Circuit Breaker
+├── clients/    cliente HTTP genérico con Retry + Circuit Breaker, y cache TTL
 ├── schemas/    contratos HTTP (Pydantic)
 ├── services/   lógica de orquestación
 └── routes/     endpoints FastAPI
@@ -41,6 +41,14 @@ Documentación interactiva en `/orchestrator/docs` una vez levantado.
   reintentan si el pedido nunca llegó al servidor.
 - **Circuit Breaker**: abre tras 5 fallos seguidos, espera 30s antes de un
   intento de prueba (semiabierto).
+- **Cache**: el último estado conocido de `document_service` se reutiliza
+  durante `STATUS_CACHE_TTL_SECONDS` (2s por defecto) en vez de volver a
+  preguntarle. `/orchestrator/status` y `/orchestrator/health/ready`
+  consultan lo mismo, y en producción los pega más de un cliente a la vez
+  (el healthcheck de Docker, Traefik, un humano mirando el panel): la caché
+  evita pedidos HTTP duplicados dentro de esa ventana. El TTL es a propósito
+  muchísimo más corto que `CIRCUIT_RECOVERY_SECONDS`, así que nunca retrasa
+  la detección de una caída o recuperación real — ver `clients/cache.py`.
 
 Ver `.env.example` para los valores por defecto de cada timeout/umbral.
 

@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import httpx
 
+from orchestrator_service.clients.cache import TTLCache
 from orchestrator_service.clients.microservice_client import MicroserviceClient
 from orchestrator_service.clients.resilience import CircuitBreaker, CircuitOpenError
 from orchestrator_service.core.config import settings
@@ -31,6 +32,9 @@ class OrchestratorService:
                 recovery_timeout=settings.CIRCUIT_RECOVERY_SECONDS,
             ),
         )
+        # Cache del último estado conocido de document_service (ver clients/cache.py:
+        # por qué el TTL es corto y por qué no reemplaza al Circuit Breaker).
+        self._health_cache: TTLCache[str] = TTLCache(ttl_seconds=settings.STATUS_CACHE_TTL_SECONDS)
 
     async def check_document_service_health(self) -> str:
         """
@@ -41,7 +45,20 @@ class OrchestratorService:
           - "not_ready":    responde, pero informa que no puede atender pedidos (503)
           - "unreachable":  no se pudo conectar (caído, timeout, red)
           - "circuit_open": el Circuit Breaker está abierto; ni siquiera se intentó
+
+        Antes de preguntarle a document_service, mira la caché: si el último
+        resultado todavía está vigente (dentro de STATUS_CACHE_TTL_SECONDS), lo
+        reutiliza en vez de disparar un pedido HTTP nuevo.
         """
+        cached = self._health_cache.get()
+        if cached is not None:
+            return cached
+
+        status = await self._check_document_service_health_uncached()
+        self._health_cache.set(status)
+        return status
+
+    async def _check_document_service_health_uncached(self) -> str:
         try:
             data = await self._document_client.get("/health/ready")
             return data.get("status", "unknown")

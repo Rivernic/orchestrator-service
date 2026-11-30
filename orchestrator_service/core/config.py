@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     CIRCUIT_FAILURE_THRESHOLD: int = 5
     CIRCUIT_RECOVERY_SECONDS: float = 30.0
 
+    # Cache: cuánto se reutiliza el último estado conocido de document_service
+    # antes de volver a preguntarle. Deliberadamente corto y muy por debajo de
+    # CIRCUIT_RECOVERY_SECONDS: solo evita pedidos duplicados dentro de la misma
+    # ráfaga (healthcheck de Docker + Traefik + un humano mirando el panel a la
+    # vez), nunca retrasa la detección de una caída o recuperación real.
+    STATUS_CACHE_TTL_SECONDS: float = 2.0
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
