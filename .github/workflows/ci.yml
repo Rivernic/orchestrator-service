@@ -27,4 +27,7 @@ jobs:
         run: pytest tests/ -v
 
       - name: Build de la imagen Docker
-        run: docker build -t orchestrator-service:ci .
+        # Cada build queda identificado por el SHA del commit: la combinación
+        # build + config de un momento dado es un "release" (Factor V), que
+        # tiene que poder identificarse y, en teoría, revertirse.
+        run: docker build -t orchestrator-service:${{ github.sha }} .
