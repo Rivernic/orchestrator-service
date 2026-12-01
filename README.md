@@ -40,13 +40,17 @@ Documentación interactiva en `/orchestrator/docs` una vez levantado.
   + jitter). Solo ante errores de red, timeouts o `5xx`. Los `POST` solo se
   reintentan si el pedido nunca llegó al servidor.
 - **Circuit Breaker**: abre tras 5 fallos seguidos, espera 30s antes de un
-  intento de prueba (semiabierto).
+  intento de prueba (semiabierto). Una llamada que agota sus reintentos cuenta
+  como un solo fallo. Para probarlo a mano hay que consultar
+  `/orchestrator/status` espaciando los pedidos más de 2 s (el TTL del caché);
+  si no, se devuelve el valor guardado y no se cuenta ningún fallo nuevo.
 - **Cache**: el último estado conocido de `document_service` se reutiliza
   durante `STATUS_CACHE_TTL_SECONDS` (2s por defecto) en vez de volver a
   preguntarle. `/orchestrator/status` y `/orchestrator/health/ready`
-  consultan lo mismo, y en producción los pega más de un cliente a la vez
-  (el healthcheck de Docker, Traefik, un humano mirando el panel): la caché
-  evita pedidos HTTP duplicados dentro de esa ventana. El TTL es a propósito
+  consultan lo mismo, y puede pegarles más de un cliente a la vez (un monitor
+  externo, una prueba de carga, un humano mirando Swagger): la caché evita
+  pedidos HTTP duplicados dentro de esa ventana. Ojo: el healthcheck de Docker
+  y el check de Consul usan `/orchestrator/health/live`, que no pasa por acá. El TTL es a propósito
   muchísimo más corto que `CIRCUIT_RECOVERY_SECONDS`, así que nunca retrasa
   la detección de una caída o recuperación real — ver `clients/cache.py`.
 
